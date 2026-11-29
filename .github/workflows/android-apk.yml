@@ -83,15 +83,7 @@ jobs:
           working-directory: android
           script: |
             bash ./gradlew :app:connectedDebugAndroidTest --stacktrace
-            mkdir -p artifacts/screenshots
-            if adb exec-out run-as io.github.krishn03id.eyesafe.debug tar -C files/screenshots -cf - . > artifacts/screenshots.tar \
-              && [ -s artifacts/screenshots.tar ] \
-              && tar -tf artifacts/screenshots.tar > /dev/null 2>&1; then
-              tar -xf artifacts/screenshots.tar -C artifacts/screenshots
-            else
-              echo "No screenshots captured on API ${{ matrix.api }}"
-              rm -f artifacts/screenshots.tar
-            fi
+            mkdir -p artifacts/screenshots; adb exec-out run-as io.github.krishn03id.eyesafe.debug tar -C files/screenshots -cf - . > artifacts/screenshots.tar || true; if [ -s artifacts/screenshots.tar ] && tar -tf artifacts/screenshots.tar > /dev/null 2>&1; then tar -xf artifacts/screenshots.tar -C artifacts/screenshots; else echo "No screenshots captured on API ${{ matrix.api }}"; fi; rm -f artifacts/screenshots.tar
       - uses: actions/upload-artifact@v4
         if: always()
         with:
