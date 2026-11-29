@@ -66,10 +66,10 @@ public class NativeReaderTest {
     }
 
     private void capture(String name) throws Exception {
-        Bitmap bitmap = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        if (bitmap == null) return;
         File directory = new File(context().getFilesDir(), "screenshots");
         assertTrue(directory.isDirectory() || directory.mkdirs());
+        Bitmap bitmap = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+        if (bitmap == null) return;
         try (FileOutputStream output = new FileOutputStream(new File(directory, name + "-api" + Build.VERSION.SDK_INT + ".png"))) {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, output);
         }
@@ -96,8 +96,11 @@ public class NativeReaderTest {
             capture("native-sample-landscape");
             onView(withText("Full mode")).perform(scrollTo(), click());
             onView(withText("Exit full mode")).check(matches(isDisplayed()));
-            capture("native-fullscreen");
             onView(withText("Exit full mode")).perform(click());
+            onView(withText("Full mode")).check(matches(isDisplayed()));
+            onView(withText("Full mode")).perform(scrollTo(), click());
+            onView(withText("Exit full mode")).check(matches(isDisplayed()));
+            capture("native-fullscreen");
         }
     }
 
