@@ -1,0 +1,94 @@
+name: EyeSafe native APK
+
+on:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eyesafe-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build handset APK, run unit tests and lint
+        run: bash ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --stacktrace
+      - name: Verify and name the installable APK
+        run: |
+          mkdir -p artifacts
+          cp app/build/outputs/apk/debug/app-debug.apk artifacts/EyeSafe-Reader.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose artifacts/EyeSafe-Reader.apk
+          cd artifacts
+          sha256sum EyeSafe-Reader.apk > EyeSafe-Reader.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EyeSafe-Reader-APK
+          path: android/artifacts/
+          if-no-files-found: error
+          retention-days: 30
+
+  device:
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 29, profile: pixel_2 }
+          - { api: 35, profile: pixel_c }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Enable emulator acceleration
+        run: sudo chmod a+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          disable-animations: true
+          working-directory: android
+          script: |
+            bash ./gradlew :app:connectedDebugAndroidTest --stacktrace
+            mkdir -p artifacts/screenshots; adb exec-out run-as io.github.krishn03id.eyesafe.debug tar -C files/screenshots -cf - . > artifacts/screenshots.tar || true; if [ -s artifacts/screenshots.tar ] && tar -tf artifacts/screenshots.tar > /dev/null 2>&1; then tar -xf artifacts/screenshots.tar -C artifacts/screenshots; else echo "No screenshots captured on API ${{ matrix.api }}"; fi; rm -f artifacts/screenshots.tar
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EyeSafe-UI-API-${{ matrix.api }}
+          path: |
+            android/artifacts/screenshots/
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
