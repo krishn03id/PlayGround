@@ -129,12 +129,15 @@ public class NativeReaderTest {
 
     @Test public void pdfRendersNativelyAndOffersExtractedText() throws Exception {
         File file = fixture("native-pdf.pdf");
-        try (PdfDocument document = new PdfDocument()) {
+        PdfDocument document = new PdfDocument();
+        try {
             PdfDocument.Page page = document.startPage(new PdfDocument.PageInfo.Builder(400, 600, 1).create());
             Paint paint = new Paint(); paint.setTextSize(24);
             page.getCanvas().drawText("Offline native PDF reading", 30, 60, paint);
             document.finishPage(page);
             try (FileOutputStream output = new FileOutputStream(file)) { document.writeTo(output); }
+        } finally {
+            document.close();
         }
         try (ActivityScenario<MainActivity> scenario = open(file, "application/pdf")) {
             long deadline = System.currentTimeMillis() + 15000;
